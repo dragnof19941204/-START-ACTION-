@@ -1,0 +1,65 @@
+const LINE_ACCESS_TOKEN = 'wOC0NCp9x6WUwZ8Vs+Ft2pvOk0La6r7N1T5hAnTviqjkZwESlMZumCocHv7u2yLChcOaioT/YvYzQu9QaNIAKKQcfX9gdB04t89/1O/w1cDnyilFU=';
+const SHEET_NAME = 'Items';
+
+function doPost(e) {
+  const event = JSON.parse(e.postData.contents).events[0];
+  const userId = event.source.userId;
+  const message = event.message.text;
+  const state = getUserState(userId);
+
+  if (state === 'adding') {
+    appendComplaint(userId, message);
+    setUserState(userId, 'normal');
+    replyMessage(event.replyToken, 'ご意見を受け付けました。ありがとうございました。');
+    return;
+  }
+
+  if (message === '不満') {
+    setUserState(userId, 'adding');
+    replyMessage(event.replyToken, 'ご不満を入力してください。送信後、通常モードに戻ります。');
+  } else if (message === '会社概要') {
+    replyMessage(event.replyToken, buildCompanyInfo());
+  } else {
+    replyMessage(event.replyToken, 'コマンドが認識できません。「不満」または「会社概要」と入力してください。');
+  }
+}
+
+function getUserState(userId) {
+  const props = PropertiesService.getScriptProperties();
+  return props.getProperty(userId) || 'normal';
+}
+
+function setUserState(userId, state) {
+  PropertiesService.getScriptProperties().setProperty(userId, state);
+}
+
+function appendComplaint(userId, text) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME);
+  sheet.appendRow([new Date(), userId, text]);
+}
+
+function replyMessage(replyToken, text) {
+  const url = 'https://api.line.me/v2/bot/message/reply';
+  const payload = {
+    replyToken,
+    messages: [{ type: 'text', text }]
+  };
+  UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: `Bearer ${LINE_ACCESS_TOKEN}` },
+    payload: JSON.stringify(payload)
+  });
+}
+
+function buildCompanyInfo() {
+  return [
+    '会社名\n株式会',
+    '設立\n2020年11月',
+    '所在地\n〒 ',
+    '代表取締役\n',
+    '資本金\n5,000,000円',
+    '事業内容\n●ITプロジェクトマネジメント支援\nITプロジェクトマネジメント支援事業は...（本文続き）',
+    '主な支援内容\n・計画立案...\n・要件定義支援...\n・進行管理...\n・課題解決...\n・最新手法活用...\n・幅広い対応...'
+  ].join('\n\n');
+}
